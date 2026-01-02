@@ -9,6 +9,9 @@ from .views import (
     update_task_fields,
     delete_task,
     create_column,
+    rename_column,
+    delete_column,
+    create_board  # Novo
 )
 
 urlpatterns = [
@@ -23,4 +26,8 @@ urlpatterns = [
     path("api/delete-task/", delete_task, name="delete_task"),
 
     path("api/create-column/", create_column, name="create_column"),
+    path("api/rename-column/", rename_column, name="rename_column"),
+    path("api/delete-column/", delete_column, name="delete_column"),
+
+    path("api/create-board/", create_board, name="create_board"),
 ]
