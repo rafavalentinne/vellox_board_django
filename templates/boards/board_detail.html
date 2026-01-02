@@ -1,4 +1,5 @@
-<!doctype html><html lang="pt-br">
+<!doctype html>
+<html lang="pt-br">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -28,6 +29,18 @@
         ring-color: #0f172a;
         transform: scale(1.1);
       }
+
+      /* Estilo para quando o avatar é selecionado */
+      .user-select-checkbox:checked + div {
+          ring-width: 2px;
+          ring-color: #3b82f6; /* Azul */
+          transform: translateY(-2px);
+      }
+
+      /* Scrollbar fina para a lista de membros */
+      .members-list::-webkit-scrollbar { width: 6px; }
+      .members-list::-webkit-scrollbar-track { background: transparent; }
+      .members-list::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 20px; }
     </style>
   </head>
 
@@ -35,47 +48,24 @@
     <header class="sticky top-0 z-30 backdrop-blur-md bg-white/90 border-b border-slate-200/80 shadow-sm">
       <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3 min-w-0">
-          <a
-            href="{% url 'boards_list' %}"
-            class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition shrink-0 shadow-sm"
-          >
-            ← Boards
-          </a>
-
+          <a href="{% url 'boards_list' %}" class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition shrink-0 shadow-sm">← Boards</a>
           <div class="min-w-0">
-            <h1 class="text-lg font-bold text-slate-900 truncate tracking-tight">
-              {{ board.project.name }} • {{ board.name }}
-            </h1>
-            <p class="text-xs text-slate-500 truncate font-medium uppercase tracking-wide">
-              Vellox Board
-            </p>
+            <h1 class="text-lg font-bold text-slate-900 truncate tracking-tight">{{ board.project.name }} • {{ board.name }}</h1>
+            <p class="text-xs text-slate-500 truncate font-medium uppercase tracking-wide">Vellox Board</p>
           </div>
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onclick="createColumn()"
-            class="text-sm px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition shadow-lg shadow-slate-900/20 font-medium"
-          >
-            + Nova coluna
+          <button onclick="openShareModal()" class="text-sm px-3 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition shadow-lg shadow-blue-900/20 font-medium flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+            <span class="hidden sm:inline">Compartilhar</span>
           </button>
 
-          <a
-            href="/admin/"
-            class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition shadow-sm"
-          >
-            Admin
-          </a>
+          <button onclick="createColumn()" class="text-sm px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition shadow-lg shadow-slate-900/20 font-medium">+ Nova coluna</button>
 
-          <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button
-              type="submit"
-              class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition shadow-sm"
-            >
-              Sair
-            </button>
+          <a href="/admin/" class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition shadow-sm">Admin</a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+            <button type="submit" class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition shadow-sm">Sair</button>
           </form>
         </div>
       </div>
@@ -83,80 +73,41 @@
 
     <main class="max-w-7xl mx-auto px-6 py-8">
       <div class="flex items-center justify-between gap-4 mb-6">
-        <div class="text-sm text-slate-500 hidden sm:block font-medium">
-          Dica: Use cores para categorizar suas tarefas visualmente 🎨
-        </div>
-
+        <div class="text-sm text-slate-500 hidden sm:block font-medium">Dica: Use cores e atribua membros 👥</div>
         <div class="relative w-full max-w-sm ml-auto group">
-          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none transition group-focus-within:text-slate-600 text-slate-400">
-            🔍
-          </div>
-          <input
-            id="taskSearch"
-            type="text"
-            placeholder="Filtrar tarefas..."
-            class="w-full rounded-xl border border-slate-200 bg-white/90 pl-10 pr-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900 shadow-sm transition"
-            oninput="filterTasks()"
-          />
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none transition group-focus-within:text-slate-600 text-slate-400">🔍</div>
+          <input id="taskSearch" type="text" placeholder="Filtrar tarefas..." class="w-full rounded-xl border border-slate-200 bg-white/90 pl-10 pr-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900 shadow-sm transition" oninput="filterTasks()"/>
         </div>
       </div>
 
       <div id="boardColumns" class="flex gap-6 overflow-x-auto pb-8 items-start min-h-[calc(100vh-200px)]">
         {% for column in board.columns.all %}
-          <section class="w-80 shrink-0 rounded-2xl bg-slate-100/80 border border-slate-200/60 shadow-inner overflow-hidden group/col transition flex flex-col max-h-[80vh]"
-            data-column-wrapper="{{ column.id }}">
-
+          <section class="w-80 shrink-0 rounded-2xl bg-slate-100/80 border border-slate-200/60 shadow-inner overflow-hidden group/col transition flex flex-col max-h-[80vh]" data-column-wrapper="{{ column.id }}">
             <div class="px-4 pt-4 pb-3 bg-transparent border-b border-slate-200/50 z-10">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex-1 min-w-0">
-                   <h2 class="font-bold text-slate-800 cursor-text truncate text-base"
-                      onclick="editColumnTitle(this, {{ column.id }})"
-                      title="Clique para editar">{{ column.title }}</h2>
+                   <h2 class="font-bold text-slate-800 cursor-text truncate text-base" onclick="editColumnTitle(this, {{ column.id }})">{{ column.title }}</h2>
                    <p class="text-xs text-slate-500 mt-0.5 font-medium">{{ column.tasks.count }} tarefa(s)</p>
                 </div>
-                <button type="button"
-                    class="text-slate-400 hover:text-rose-500 opacity-0 group-hover/col:opacity-100 transition p-1"
-                    onclick="deleteColumn({{ column.id }})"
-                    title="Excluir coluna">
-                    ✕
-                </button>
+                <button type="button" class="text-slate-400 hover:text-red-600 opacity-0 group-hover/col:opacity-100 transition p-1" onclick="deleteColumn({{ column.id }})">✕</button>
               </div>
-
-              <button
-                type="button"
-                class="mt-3 w-full rounded-xl bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80 text-sm py-2.5 transition flex items-center justify-center gap-2 shadow-sm"
-                onclick="openCreateTaskModal({{ column.id }})"
-              >
+              <button type="button" class="mt-3 w-full rounded-xl bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80 text-sm py-2.5 transition flex items-center justify-center gap-2 shadow-sm" onclick="openCreateTaskModal({{ column.id }})">
                 <span class="font-bold text-lg leading-none text-slate-400">+</span> Nova tarefa
               </button>
             </div>
-
-            <div
-              id="column-{{ column.id }}"
-              class="kanban-column space-y-3 p-3 overflow-y-auto"
-              data-column-id="{{ column.id }}"
-            >
+            <div id="column-{{ column.id }}" class="kanban-column space-y-3 p-3 overflow-y-auto" data-column-id="{{ column.id }}">
               {% for task in column.tasks.all %}
                 {% with bg_class="" %}
-                  {% if task.color == "BLUE" %}
-                    {%   with bg="bg-blue-50/50 border-blue-100 border-l-4 border-l-blue-400" %}{% include "card_template.html" %}{% endwith %}
-                  {% elif task.color == "GREEN" %}
-                    {%   with bg="bg-emerald-50/50 border-emerald-100 border-l-4 border-l-emerald-400" %}{% include "card_template.html" %}{% endwith %}
-                  {% elif task.color == "YELLOW" %}
-                    {%   with bg="bg-amber-50/50 border-amber-100 border-l-4 border-l-amber-400" %}{% include "card_template.html" %}{% endwith %}
-                  {% elif task.color == "PURPLE" %}
-                    {%   with bg="bg-purple-50/50 border-purple-100 border-l-4 border-l-purple-400" %}{% include "card_template.html" %}{% endwith %}
-                  {% elif task.color == "PINK" %}
-                    {%   with bg="bg-rose-50/50 border-rose-100 border-l-4 border-l-rose-400" %}{% include "card_template.html" %}{% endwith %}
-                  {% else %}
-                    {%   with bg="bg-white border-slate-200 border-l-4 border-l-slate-300" %}{% include "card_template.html" %}{% endwith %}
+                  {% if task.color == "BLUE" %}{% with bg="bg-blue-50/50 border-blue-100 border-l-4 border-l-blue-400" %}{% include "card_template.html" %}{% endwith %}
+                  {% elif task.color == "GREEN" %}{% with bg="bg-emerald-50/50 border-emerald-100 border-l-4 border-l-emerald-400" %}{% include "card_template.html" %}{% endwith %}
+                  {% elif task.color == "YELLOW" %}{% with bg="bg-amber-50/50 border-amber-100 border-l-4 border-l-amber-400" %}{% include "card_template.html" %}{% endwith %}
+                  {% elif task.color == "PURPLE" %}{% with bg="bg-purple-50/50 border-purple-100 border-l-4 border-l-purple-400" %}{% include "card_template.html" %}{% endwith %}
+                  {% elif task.color == "PINK" %}{% with bg="bg-rose-50/50 border-rose-100 border-l-4 border-l-rose-400" %}{% include "card_template.html" %}{% endwith %}
+                  {% else %}{% with bg="bg-white border-slate-200 border-l-4 border-l-slate-300" %}{% include "card_template.html" %}{% endwith %}
                   {% endif %}
                 {% endwith %}
-
               {% empty %}
-                <div class="empty-text text-sm text-slate-400 border-2 border-dashed border-slate-200 rounded-xl p-6 text-center italic">
-                  Solte tarefas aqui ✨
-                </div>
+                <div class="empty-text text-sm text-slate-400 border-2 border-dashed border-slate-200 rounded-xl p-6 text-center italic">Solte tarefas aqui ✨</div>
               {% endfor %}
             </div>
           </section>
@@ -164,95 +115,123 @@
       </div>
     </main>
 
+    <div id="shareModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50 backdrop-blur-sm transition-opacity">
+        <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden transform transition-all scale-100 modal-enter">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <span>👋</span> Colaboração
+            </h3>
+            <button onclick="closeShareModal()" class="text-slate-400 hover:text-slate-600 transition">✕</button>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Convidar por E-mail</label>
+              <div class="flex gap-2">
+                <input type="email" placeholder="colega@email.com" class="flex-1 rounded-xl border border-slate-200 px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 text-sm placeholder-slate-400">
+                <button class="bg-blue-600 text-white px-4 py-2 rounded-xl font-medium text-sm hover:bg-blue-700 transition shadow-sm" onclick="alert('Convite enviado! (Simulação)')">Convidar</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Membros no Board</label>
+              <div class="space-y-3 max-h-48 overflow-y-auto pr-2 members-list">
+
+                {% for u in users %}
+                <div class="flex items-center justify-between group py-1">
+                  <div class="flex items-center gap-3">
+                    <div class="h-9 w-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
+                      {{ u.username|slice:":2"|upper }}
+                    </div>
+                    <div>
+                      <p class="text-sm font-semibold text-slate-700">{{ u.username }}</p>
+                      <p class="text-[10px] text-slate-400">Editor</p>
+                    </div>
+                  </div>
+                  {% if forloop.first %}
+                    <span class="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full">DONO</span>
+                  {% else %}
+                    <button class="text-xs text-slate-300 hover:text-red-500 hover:underline transition">Remover</button>
+                  {% endif %}
+                </div>
+                {% endfor %}
+
+              </div>
+            </div>
+
+            <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 flex gap-3 items-start">
+              <span class="text-lg">💡</span>
+              <p class="text-xs text-blue-800 leading-relaxed font-medium">
+                A funcionalidade de chat em tempo real e permissões granulares está em desenvolvimento. Por enquanto, use essa lista para gerenciar o time.
+              </p>
+            </div>
+          </div>
+        </div>
+    </div>
+
     <div id="createTaskModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50 backdrop-blur-sm transition-opacity">
-      <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden transform transition-all scale-100 modal-enter">
+      <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden transform transition-all scale-100 modal-enter max-h-[90vh] overflow-y-auto">
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h3 class="text-lg font-bold text-slate-900">Nova Tarefa ✨</h3>
           <button onclick="closeCreateTaskModal()" class="text-slate-400 hover:text-slate-600 transition">✕</button>
         </div>
-
         <div class="p-6 space-y-5">
             <input type="hidden" id="createTaskColumnId">
-
             <div>
               <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Título</label>
-              <input
-                id="createTaskTitle"
-                type="text"
-                class="w-full rounded-xl border border-slate-200 px-4 py-2.5 outline-none focus:ring-2 focus:ring-slate-900 text-slate-900 font-medium placeholder-slate-300"
-                placeholder="Ex: Lançar campanha..."
-              />
+              <input id="createTaskTitle" type="text" class="w-full rounded-xl border border-slate-200 px-4 py-2.5 outline-none focus:ring-2 focus:ring-slate-900 text-slate-900 font-medium placeholder-slate-300" placeholder="Ex: Lançar campanha..."/>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Descrição</label>
+              <textarea id="createTaskDescription" rows="2" class="w-full rounded-xl border border-slate-200 px-4 py-2.5 outline-none focus:ring-2 focus:ring-slate-900 text-slate-700 resize-none placeholder-slate-300" placeholder="Detalhes..."></textarea>
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Descrição</label>
-              <textarea
-                id="createTaskDescription"
-                rows="3"
-                class="w-full rounded-xl border border-slate-200 px-4 py-2.5 outline-none focus:ring-2 focus:ring-slate-900 text-slate-700 resize-none placeholder-slate-300"
-                placeholder="Detalhes da tarefa..."
-              ></textarea>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Atribuir para (Membros)</label>
+                <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                    <div class="max-h-40 overflow-y-auto members-list bg-white p-1 space-y-0.5">
+                        {% for u in users %}
+                        <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition group">
+                            <input type="checkbox" name="createAssignees" value="{{ u.id }}" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer transition user-select-checkbox">
+                            <div class="flex items-center gap-3 transition-transform duration-200">
+                                <div class="h-7 w-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 group-hover:border-slate-300 group-hover:bg-slate-200 transition">
+                                    {{ u.username|slice:":2"|upper }}
+                                </div>
+                                <span class="text-sm text-slate-700 font-medium group-hover:text-slate-900">{{ u.username }}</span>
+                            </div>
+                        </label>
+                        {% empty %}
+                        <p class="text-xs text-slate-400 p-3 text-center">Nenhum outro usuário cadastrado.</p>
+                        {% endfor %}
+                    </div>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-6">
                 <div>
                     <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Prioridade</label>
                     <div class="flex gap-2">
-                         <label class="cursor-pointer">
-                            <input type="radio" name="createPriority" value="LOW" class="peer sr-only">
-                            <div class="h-9 w-9 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 peer-checked:ring-2 peer-checked:ring-emerald-600 hover:scale-110 transition" title="Baixa">↓</div>
-                         </label>
-                         <label class="cursor-pointer">
-                            <input type="radio" name="createPriority" value="MED" class="peer sr-only" checked>
-                            <div class="h-9 w-9 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 peer-checked:ring-2 peer-checked:ring-amber-600 hover:scale-110 transition" title="Média">=</div>
-                         </label>
-                         <label class="cursor-pointer">
-                            <input type="radio" name="createPriority" value="HIGH" class="peer sr-only">
-                            <div class="h-9 w-9 rounded-full bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-700 peer-checked:ring-2 peer-checked:ring-rose-600 hover:scale-110 transition" title="Alta">!</div>
-                         </label>
+                         <label class="cursor-pointer"><input type="radio" name="createPriority" value="LOW" class="peer sr-only"><div class="h-9 w-9 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 peer-checked:ring-2 peer-checked:ring-emerald-600 hover:scale-110 transition" title="Baixa">↓</div></label>
+                         <label class="cursor-pointer"><input type="radio" name="createPriority" value="MED" class="peer sr-only" checked><div class="h-9 w-9 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 peer-checked:ring-2 peer-checked:ring-amber-600 hover:scale-110 transition" title="Média">=</div></label>
+                         <label class="cursor-pointer"><input type="radio" name="createPriority" value="HIGH" class="peer sr-only"><div class="h-9 w-9 rounded-full bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-700 peer-checked:ring-2 peer-checked:ring-rose-600 hover:scale-110 transition" title="Alta">!</div></label>
                     </div>
                 </div>
-
                 <div>
                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Prazo</label>
-                   <input
-                      id="createTaskDueDate"
-                      type="date"
-                      class="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-900 text-slate-700"
-                   />
+                   <input id="createTaskDueDate" type="date" class="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-900 text-slate-700"/>
                 </div>
             </div>
-
             <div>
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cor do Card</label>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cor</label>
                 <div class="flex flex-wrap gap-2">
-                    <label class="cursor-pointer relative">
-                        <input type="radio" name="createColor" value="WHITE" class="peer sr-only color-radio" checked>
-                        <div class="h-8 w-8 rounded-full bg-white border border-slate-300 shadow-sm transition hover:scale-110"></div>
-                    </label>
-                    <label class="cursor-pointer relative">
-                        <input type="radio" name="createColor" value="BLUE" class="peer sr-only color-radio">
-                        <div class="h-8 w-8 rounded-full bg-blue-100 border border-blue-300 shadow-sm transition hover:scale-110"></div>
-                    </label>
-                    <label class="cursor-pointer relative">
-                        <input type="radio" name="createColor" value="GREEN" class="peer sr-only color-radio">
-                        <div class="h-8 w-8 rounded-full bg-emerald-100 border border-emerald-300 shadow-sm transition hover:scale-110"></div>
-                    </label>
-                    <label class="cursor-pointer relative">
-                        <input type="radio" name="createColor" value="YELLOW" class="peer sr-only color-radio">
-                        <div class="h-8 w-8 rounded-full bg-amber-100 border border-amber-300 shadow-sm transition hover:scale-110"></div>
-                    </label>
-                    <label class="cursor-pointer relative">
-                        <input type="radio" name="createColor" value="PURPLE" class="peer sr-only color-radio">
-                        <div class="h-8 w-8 rounded-full bg-purple-100 border border-purple-300 shadow-sm transition hover:scale-110"></div>
-                    </label>
-                    <label class="cursor-pointer relative">
-                        <input type="radio" name="createColor" value="PINK" class="peer sr-only color-radio">
-                        <div class="h-8 w-8 rounded-full bg-rose-100 border border-rose-300 shadow-sm transition hover:scale-110"></div>
-                    </label>
+                    <label class="cursor-pointer relative"><input type="radio" name="createColor" value="WHITE" class="peer sr-only color-radio" checked><div class="h-8 w-8 rounded-full bg-white border border-slate-300 shadow-sm transition hover:scale-110"></div></label>
+                    <label class="cursor-pointer relative"><input type="radio" name="createColor" value="BLUE" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-blue-100 border border-blue-300 shadow-sm transition hover:scale-110"></div></label>
+                    <label class="cursor-pointer relative"><input type="radio" name="createColor" value="GREEN" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-emerald-100 border border-emerald-300 shadow-sm transition hover:scale-110"></div></label>
+                    <label class="cursor-pointer relative"><input type="radio" name="createColor" value="YELLOW" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-amber-100 border border-amber-300 shadow-sm transition hover:scale-110"></div></label>
+                    <label class="cursor-pointer relative"><input type="radio" name="createColor" value="PURPLE" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-purple-100 border border-purple-300 shadow-sm transition hover:scale-110"></div></label>
+                    <label class="cursor-pointer relative"><input type="radio" name="createColor" value="PINK" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-rose-100 border border-rose-300 shadow-sm transition hover:scale-110"></div></label>
                 </div>
             </div>
-
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-50">
               <button type="button" class="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-medium transition" onclick="closeCreateTaskModal()">Cancelar</button>
               <button type="button" class="px-6 py-2.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition font-medium shadow-lg shadow-slate-900/20" onclick="submitCreateTask()">Criar Tarefa</button>
@@ -262,28 +241,46 @@
     </div>
 
     <div id="taskModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
-      <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
+      <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden transform transition-all max-h-[90vh] overflow-y-auto">
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
           <h3 class="text-base font-bold text-slate-800">Editar Tarefa</h3>
           <button type="button" class="text-slate-400 hover:text-slate-600" onclick="closeModal()">✕</button>
         </div>
-
         <div class="p-6 space-y-5">
           <input type="hidden" id="modalTaskId" value="" />
-
           <div>
             <label class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Título</label>
             <input id="modalTitle" type="text" class="w-full rounded-xl border border-slate-200 px-4 py-2.5 outline-none focus:ring-2 focus:ring-slate-900 transition font-medium text-slate-900" />
           </div>
-
           <div>
             <label class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Descrição</label>
             <textarea id="modalDescription" rows="3" class="w-full rounded-xl border border-slate-200 px-4 py-2.5 outline-none focus:ring-2 focus:ring-slate-900 transition resize-none text-slate-700" placeholder="Sem descrição..."></textarea>
           </div>
 
           <div>
-            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">Cor do Card</label>
-            <div class="flex flex-wrap gap-2">
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Atribuir para (Membros)</label>
+            <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                <div class="max-h-40 overflow-y-auto members-list bg-white p-1 space-y-0.5">
+                    {% for u in users %}
+                    <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition group">
+                        <input type="checkbox" name="modalAssignees" value="{{ u.id }}" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer transition user-select-checkbox">
+                        <div class="flex items-center gap-3 transition-transform duration-200">
+                            <div class="h-7 w-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 group-hover:border-slate-300 group-hover:bg-slate-200 transition">
+                                {{ u.username|slice:":2"|upper }}
+                            </div>
+                            <span class="text-sm text-slate-700 font-medium group-hover:text-slate-900">{{ u.username }}</span>
+                        </div>
+                    </label>
+                    {% empty %}
+                    <p class="text-xs text-slate-400 p-3 text-center">Nenhum outro usuário cadastrado.</p>
+                    {% endfor %}
+                </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">Cor</label>
+            <div class="flex flex-wrap gap-3">
                 <label class="cursor-pointer relative"><input type="radio" name="modalColor" value="WHITE" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-white border border-slate-300 shadow-sm transition hover:scale-110"></div></label>
                 <label class="cursor-pointer relative"><input type="radio" name="modalColor" value="BLUE" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-blue-100 border border-blue-300 shadow-sm transition hover:scale-110"></div></label>
                 <label class="cursor-pointer relative"><input type="radio" name="modalColor" value="GREEN" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-emerald-100 border border-emerald-300 shadow-sm transition hover:scale-110"></div></label>
@@ -292,7 +289,6 @@
                 <label class="cursor-pointer relative"><input type="radio" name="modalColor" value="PINK" class="peer sr-only color-radio"><div class="h-8 w-8 rounded-full bg-rose-100 border border-rose-300 shadow-sm transition hover:scale-110"></div></label>
             </div>
           </div>
-
           <div class="grid grid-cols-2 gap-5">
             <div>
               <label class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Prioridade</label>
@@ -302,25 +298,21 @@
                 <option value="HIGH">Alta</option>
               </select>
             </div>
-
             <div>
               <label class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Prazo</label>
               <input id="modalDueDate" type="date" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:ring-2 focus:ring-slate-900 text-slate-700" />
             </div>
           </div>
-
           <div class="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
             <button type="button" class="px-5 py-2 rounded-xl text-slate-600 hover:bg-slate-50 font-medium transition" onclick="closeModal()">Cancelar</button>
-            <button type="button" class="px-6 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition font-medium shadow-md" onclick="saveModal()">Salvar Alterações</button>
+            <button type="button" class="px-6 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition font-medium shadow-md" onclick="saveModal()">Salvar</button>
           </div>
         </div>
       </div>
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
-
     <script>
-      // NOVO MAPA DE CLASSES: Inclui as bordas laterais (border-l-4)
       const COLOR_MAP = {
         'WHITE':  'bg-white border-slate-200 border-l-4 border-l-slate-300',
         'BLUE':   'bg-blue-50/50 border-blue-100 border-l-4 border-l-blue-400',
@@ -330,9 +322,23 @@
         'PINK':   'bg-rose-50/50 border-rose-100 border-l-4 border-l-rose-400',
       };
 
-      // ===========================
-      // LOGICA DO CREATE MODAL
-      // ===========================
+      // --- SHARE MODAL LOGIC (NOVO) ---
+      const shareModal = document.getElementById('shareModal');
+      function openShareModal() {
+        shareModal.classList.remove('hidden');
+        shareModal.classList.add('flex');
+      }
+      function closeShareModal() {
+        shareModal.classList.add('hidden');
+        shareModal.classList.remove('flex');
+      }
+      // Fecha ao clicar fora
+      shareModal.addEventListener('click', (e) => {
+        if (e.target === shareModal) closeShareModal();
+      });
+      // ---------------------------------
+
+      // CREATE LOGIC
       const createModal = document.getElementById('createTaskModal');
       const createTitleInput = document.getElementById('createTaskTitle');
       const createDescInput = document.getElementById('createTaskDescription');
@@ -344,19 +350,15 @@
         createTitleInput.value = '';
         createDescInput.value = '';
         createDateInput.value = '';
-
         document.querySelector('input[name="createPriority"][value="MED"]').checked = true;
         document.querySelector('input[name="createColor"][value="WHITE"]').checked = true;
+        document.querySelectorAll('input[name="createAssignees"]').forEach(cb => cb.checked = false);
 
         createModal.classList.remove('hidden');
         createModal.classList.add('flex');
         setTimeout(() => createTitleInput.focus(), 100);
       }
-
-      function closeCreateTaskModal() {
-        createModal.classList.add('hidden');
-        createModal.classList.remove('flex');
-      }
+      function closeCreateTaskModal() { createModal.classList.add('hidden'); createModal.classList.remove('flex'); }
 
       function submitCreateTask() {
         const title = createTitleInput.value.trim();
@@ -365,8 +367,9 @@
         const columnId = createColumnInput.value;
         const priority = document.querySelector('input[name="createPriority"]:checked').value;
         const color = document.querySelector('input[name="createColor"]:checked').value;
+        const assignees = Array.from(document.querySelectorAll('input[name="createAssignees"]:checked')).map(cb => cb.value);
 
-        if (!title) { alert("O título é obrigatório!"); return; }
+        if (!title) { alert("Título obrigatório!"); return; }
 
         const formData = new FormData();
         formData.append("column_id", columnId);
@@ -375,31 +378,25 @@
         formData.append("due_date", date);
         formData.append("priority", priority);
         formData.append("color", color);
+        assignees.forEach(id => formData.append("assignees", id));
         formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
 
         fetch("{% url 'create_task' %}", { method: "POST", body: formData })
         .then(async (res) => {
-          if (!res.ok) { alert("Erro ao criar tarefa"); return; }
+          if (!res.ok) { alert("Erro ao criar"); return; }
           const html = await res.text();
           const col = document.getElementById(`column-${columnId}`);
-          if (!col) return;
-
-          const empty = col.querySelector(".empty-text");
-          if (empty) empty.remove();
-
-          col.insertAdjacentHTML("beforeend", html);
+          if (col) {
+             const empty = col.querySelector(".empty-text");
+             if (empty) empty.remove();
+             col.insertAdjacentHTML("beforeend", html);
+          }
           closeCreateTaskModal();
         });
       }
+      createTitleInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') submitCreateTask(); if(e.key === 'Escape') closeCreateTaskModal(); });
 
-      createTitleInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') submitCreateTask();
-        if (e.key === 'Escape') closeCreateTaskModal();
-      });
-
-      // ===========================
-      // LOGICA GERAL E EDIT MODAL
-      // ===========================
+      // EDIT LOGIC
       const modal = document.getElementById("taskModal");
       const modalTaskId = document.getElementById("modalTaskId");
       const modalTitle = document.getElementById("modalTitle");
@@ -410,21 +407,6 @@
       function showModal() { modal.classList.remove("hidden"); modal.classList.add("flex"); }
       function closeModal() { modal.classList.add("hidden"); modal.classList.remove("flex"); }
 
-      function setPriorityBadge(el, value) {
-        if (!el) return;
-        el.className = "priority-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 border uppercase shadow-sm";
-        if (value === "HIGH") {
-          el.className += " text-rose-700 border-rose-200";
-          el.textContent = "Alta";
-        } else if (value === "LOW") {
-          el.className += " text-emerald-700 border-emerald-200";
-          el.textContent = "Baixa";
-        } else {
-          el.className += " text-amber-700 border-amber-200";
-          el.textContent = "Média";
-        }
-      }
-
       function openModal(taskId) {
         modalTaskId.value = taskId;
         modalTitle.value = "";
@@ -432,6 +414,7 @@
         modalPriority.value = "MED";
         modalDueDate.value = "";
         document.querySelector('input[name="modalColor"][value="WHITE"]').checked = true;
+        document.querySelectorAll('input[name="modalAssignees"]').forEach(cb => cb.checked = false);
 
         showModal();
 
@@ -446,6 +429,13 @@
             const colorVal = data.color || "WHITE";
             const colorRadio = document.querySelector(`input[name="modalColor"][value="${colorVal}"]`);
             if (colorRadio) colorRadio.checked = true;
+
+            if(data.assignees) {
+                data.assignees.forEach(uid => {
+                    const cb = document.querySelector(`input[name="modalAssignees"][value="${uid}"]`);
+                    if(cb) cb.checked = true;
+                });
+            }
           });
       }
 
@@ -456,6 +446,7 @@
         const priority = modalPriority.value;
         const dueDate = modalDueDate.value;
         const color = document.querySelector('input[name="modalColor"]:checked').value;
+        const assignees = Array.from(document.querySelectorAll('input[name="modalAssignees"]:checked')).map(cb => cb.value);
 
         if (!title) { alert("Título obrigatório"); return; }
 
@@ -466,53 +457,24 @@
         formData.append("priority", priority);
         formData.append("color", color);
         formData.append("due_date", dueDate);
+        assignees.forEach(id => formData.append("assignees", id));
         formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
 
         fetch("{% url 'update_task_fields' %}", { method: "POST", body: formData })
         .then(async (res) => {
           if (!res.ok) { alert("Erro ao salvar"); return; }
-
-          const card = document.querySelector(`.task-card[data-task-id="${taskId}"]`);
-          if (card) {
-            const titleEl = card.querySelector(".task-title");
-            const descEl = card.querySelector(".task-desc");
-            const dueEl = card.querySelector(".task-due");
-            const prioEl = card.querySelector(".priority-badge");
-
-            if (titleEl) titleEl.textContent = title;
-            if (descEl) {
-              if (description) { descEl.textContent = description; descEl.classList.remove("hidden"); }
-              else { descEl.textContent = ""; descEl.classList.add("hidden"); }
-            }
-            if (prioEl) setPriorityBadge(prioEl, priority);
-
-            if (dueEl) {
-               if(dueDate) dueEl.classList.remove("hidden");
-            }
-
-            // ATUALIZA AS CLASSES DO CARD (incluindo a nova borda)
-            Object.values(COLOR_MAP).forEach(cls => {
-                cls.split(' ').forEach(c => card.classList.remove(c));
-            });
-            const newClasses = COLOR_MAP[color] || COLOR_MAP['WHITE'];
-            newClasses.split(' ').forEach(c => card.classList.add(c));
-          }
-
-          closeModal();
-          filterTasks();
+          window.location.reload();
         });
       }
 
+      // Drag/Drop & Outros
       let justDragged = false;
       function markDragged() { justDragged = true; setTimeout(() => (justDragged = false), 250); }
-
       function initSortable() {
         document.querySelectorAll(".kanban-column").forEach((col) => {
           if (col._velloxSortable) return;
           col._velloxSortable = new Sortable(col, {
-            group: "shared",
-            animation: 160,
-            ghostClass: "opacity-40",
+            group: "shared", animation: 160, ghostClass: "opacity-40",
             onEnd: function (evt) {
               markDragged();
               const taskId = evt.item.getAttribute("data-task-id");
@@ -528,7 +490,6 @@
           });
         });
       }
-
       function filterTasks() {
         const q = (document.getElementById("taskSearch").value || "").trim().toLowerCase();
         document.querySelectorAll(".task-card").forEach((card) => {
@@ -537,7 +498,6 @@
           card.style.display = show ? "" : "none";
         });
       }
-
       document.addEventListener("click", (e) => {
         if (e.target.closest(".task-delete")) return;
         const card = e.target.closest(".task-card");
@@ -547,29 +507,18 @@
         if (!taskId) return;
         openModal(taskId);
       });
-
       function createColumn() {
-         const title = prompt("Nome da coluna:");
-         if(!title) return;
-         const formData = new FormData();
-         formData.append("board_id", "{{ board.id }}");
-         formData.append("title", title);
-         formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+         const title = prompt("Nome da coluna:"); if(!title) return;
+         const formData = new FormData(); formData.append("board_id", "{{ board.id }}"); formData.append("title", title); formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
          fetch("{% url 'create_column' %}", {method: "POST", body: formData})
-         .then(async r => {
-            const html = await r.text();
-            document.getElementById("boardColumns").insertAdjacentHTML("beforeend", html);
-            initSortable();
-         });
+         .then(async r => { const html = await r.text(); document.getElementById("boardColumns").insertAdjacentHTML("beforeend", html); initSortable(); });
       }
-
       function deleteColumn(colId) {
           if(!confirm("Deletar coluna?")) return;
           const fd = new FormData(); fd.append("column_id", colId); fd.append("csrfmiddlewaretoken", "{{ csrf_token }}");
           fetch("{% url 'delete_column' %}", {method: "POST", body: fd})
           .then(r => { if(r.ok) document.querySelector(`[data-column-wrapper="${colId}"]`).remove(); })
       }
-
       function editColumnTitle(el, colId) {
           const old = el.innerText;
           const novo = prompt("Novo nome:", old);
@@ -578,7 +527,7 @@
               fetch("{% url 'rename_column' %}", {method: "POST", body: fd}).then(r=>{ if(r.ok) el.innerText = novo; })
           }
       }
-
       initSortable();
     </script>
-  </body></html>
+  </body>
+</html>

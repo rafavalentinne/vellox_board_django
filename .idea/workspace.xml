@@ -5,16 +5,15 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="a252a97a-bd98-4d73-9a17-b79c45dd7178" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/boards/migrations/0002_alter_column_options_alter_task_options_and_more.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/boards/migrations/0003_task_color.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/card_template.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/boards/migrations/0004_task_assignees.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/boards/migrations/0005_comment.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/boards/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/boards/models.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/boards/urls.py" beforeDir="false" afterPath="$PROJECT_DIR$/boards/urls.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/boards/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/boards/views.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/config/settings.py" beforeDir="false" afterPath="$PROJECT_DIR$/config/settings.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/db.sqlite3" beforeDir="false" afterPath="$PROJECT_DIR$/db.sqlite3" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/templates/boards/board_detail.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/boards/board_detail.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/boards/boards_list.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/boards/boards_list.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

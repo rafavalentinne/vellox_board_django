@@ -5,8 +5,11 @@ from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
-from django.template.loader import render_to_string  # Importante
+from django.template.loader import render_to_string
+from django.contrib.auth import get_user_model
 from .models import Board, Task, Column, Project
+
+User = get_user_model()
 
 
 @login_required
@@ -25,11 +28,18 @@ def boards_list(request):
 
 @login_required
 def board_detail(request, board_id: int):
+    # Carrega o board, tarefas e membros (assignees)
     board = get_object_or_404(
-        Board.objects.prefetch_related("columns__tasks"),
+        Board.objects.prefetch_related("columns__tasks__assignees"),
         id=board_id
     )
-    return render(request, "boards/board_detail.html", {"board": board})
+    # Pega TODOS os usuários para exibir na lista de seleção
+    users = User.objects.all()
+
+    return render(request, "boards/board_detail.html", {
+        "board": board,
+        "users": users
+    })
 
 
 @login_required
@@ -37,14 +47,13 @@ def board_detail(request, board_id: int):
 def create_board(request):
     name = (request.POST.get("name") or "").strip()
     if not name:
-        return JsonResponse({"error": "Nome do board é obrigatório"}, status=400)
+        return JsonResponse({"error": "Nome obrigatório"}, status=400)
 
     project = Project.objects.first()
     if not project:
         project = Project.objects.create(name="Meu Workspace")
 
     board = Board.objects.create(project=project, name=name)
-
     Column.objects.create(board=board, title="A Fazer", position=0)
     Column.objects.create(board=board, title="Em Progresso", position=1)
     Column.objects.create(board=board, title="Concluído", position=2)
@@ -61,7 +70,6 @@ def update_task_position(request):
 
     task = Task.objects.select_related("column").get(id=task_id)
     target_column = Column.objects.get(id=new_column_id)
-
     old_column = task.column
 
     with transaction.atomic():
@@ -69,9 +77,7 @@ def update_task_position(request):
             task.column = target_column
             task.save(update_fields=["column"])
 
-        tasks_target = list(
-            target_column.tasks.exclude(id=task.id).order_by("position", "created_at")
-        )
+        tasks_target = list(target_column.tasks.exclude(id=task.id).order_by("position", "created_at"))
         tasks_target.insert(new_position, task)
 
         changed_target = []
@@ -79,7 +85,6 @@ def update_task_position(request):
             if t.position != idx:
                 t.position = idx
                 changed_target.append(t)
-
         if changed_target:
             Task.objects.bulk_update(changed_target, ["position"])
 
@@ -90,7 +95,6 @@ def update_task_position(request):
                 if t.position != idx:
                     t.position = idx
                     changed_old.append(t)
-
             if changed_old:
                 Task.objects.bulk_update(changed_old, ["position"])
 
@@ -106,35 +110,32 @@ def create_task(request):
     color = (request.POST.get("color") or "WHITE").strip()
     priority = (request.POST.get("priority") or "MED").strip()
     due_date_str = (request.POST.get("due_date") or "").strip()
+    assignee_ids = request.POST.getlist("assignees")  # IDs dos membros
 
-    if not title:
-        return HttpResponse("Título obrigatório", status=400)
+    if not title: return HttpResponse("Título obrigatório", status=400)
 
     column = Column.objects.get(id=column_id)
-
     due_date_val = None
     if due_date_str:
         try:
             y, m, d = due_date_str.split("-")
             due_date_val = date(int(y), int(m), int(d))
-        except Exception:
+        except:
             pass
 
     last_pos = column.tasks.order_by("-position").values_list("position", flat=True).first()
     next_pos = (last_pos + 1) if last_pos is not None else 0
 
     task = Task.objects.create(
-        column=column,
-        title=title,
-        description=description,
-        due_date=due_date_val,
-        position=next_pos,
-        priority=priority,
-        color=color
+        column=column, title=title, description=description,
+        due_date=due_date_val, position=next_pos, priority=priority, color=color
     )
 
-    # --- NOVO DESIGN SYSTEM DE CORES ---
-    # Adicionamos border-l-4 (borda esquerda grossa) e cores mais fortes na borda
+    # Salva membros
+    if assignee_ids:
+        task.assignees.set(assignee_ids)
+
+    # Cores
     color_classes = {
         "WHITE": "bg-white border-slate-200 border-l-4 border-l-slate-300",
         "BLUE": "bg-blue-50/50 border-blue-100 border-l-4 border-l-blue-400",
@@ -152,6 +153,7 @@ def create_task(request):
 @login_required
 def task_detail_json(request, task_id: int):
     task = get_object_or_404(Task, id=task_id)
+    assignees = list(task.assignees.values_list('id', flat=True))
 
     return JsonResponse({
         "id": task.id,
@@ -160,6 +162,7 @@ def task_detail_json(request, task_id: int):
         "priority": task.priority,
         "color": task.color,
         "due_date": task.due_date.isoformat() if task.due_date else "",
+        "assignees": assignees  # Lista de IDs selecionados
     })
 
 
@@ -172,34 +175,30 @@ def update_task_fields(request):
     priority = (request.POST.get("priority") or "").strip()
     color = (request.POST.get("color") or "").strip()
     due_date_str = (request.POST.get("due_date") or "").strip()
+    assignee_ids = request.POST.getlist("assignees")
 
-    if not task_id or not title:
-        return HttpResponse("Dados inválidos", status=400)
+    if not task_id or not title: return HttpResponse("Dados inválidos", status=400)
 
     task = get_object_or_404(Task, id=task_id)
 
-    if priority in dict(Task.Priority.choices):
-        task.priority = priority
-
-    if color in dict(Task.Color.choices):
-        task.color = color
+    if priority in dict(Task.Priority.choices): task.priority = priority
+    if color in dict(Task.Color.choices): task.color = color
 
     due_date_val = None
     if due_date_str:
         try:
             y, m, d = due_date_str.split("-")
             due_date_val = date(int(y), int(m), int(d))
-        except Exception:
+        except:
             pass
 
-    if not due_date_str:
-        task.due_date = None
-    else:
-        task.due_date = due_date_val
-
+    task.due_date = due_date_val if due_date_str else None
     task.title = title
     task.description = description
     task.save()
+
+    # Atualiza membros
+    task.assignees.set(assignee_ids)
 
     return HttpResponse(status=200)
 
@@ -208,8 +207,7 @@ def update_task_fields(request):
 @require_POST
 def delete_task(request):
     task_id = request.POST.get("task_id")
-    if not task_id:
-        return HttpResponse("task_id obrigatório", status=400)
+    if not task_id: return HttpResponse("Erro", status=400)
     Task.objects.filter(id=task_id).delete()
     return HttpResponse(status=200)
 
@@ -219,52 +217,25 @@ def delete_task(request):
 def create_column(request):
     board_id = request.POST.get("board_id")
     title = (request.POST.get("title") or "").strip()
-    if not board_id or not title:
-        return HttpResponse("Erro", status=400)
-
+    if not board_id or not title: return HttpResponse("Erro", status=400)
     board = get_object_or_404(Board, id=board_id)
     last_pos = board.columns.order_by("-position").values_list("position", flat=True).first()
     next_pos = (last_pos + 1) if last_pos is not None else 0
-
     col = Column.objects.create(board=board, title=title, position=next_pos)
-
-    # HTML da coluna atualizado para ter fundo mais escuro (slate-100)
     html = f"""
-    <section class="w-80 shrink-0 rounded-2xl bg-slate-100 border border-slate-200 shadow-inner overflow-hidden group/col"
-      data-column-wrapper="{col.id}">
-      <div class="px-4 pt-4 pb-3 bg-transparent border-b border-slate-200">
+    <section class="w-80 shrink-0 rounded-2xl bg-slate-100/80 border border-slate-200/60 shadow-inner overflow-hidden group/col" data-column-wrapper="{col.id}">
+      <div class="px-4 pt-4 pb-3 bg-transparent border-b border-slate-200/50">
         <div class="flex items-start justify-between gap-2">
           <div class="flex-1 min-w-0">
-             <h2 class="font-bold text-slate-800 cursor-text truncate text-base"
-                onclick="editColumnTitle(this, {col.id})"
-                title="Clique para editar">{col.title}</h2>
+             <h2 class="font-bold text-slate-800 cursor-text truncate text-base" onclick="editColumnTitle(this, {col.id})">{col.title}</h2>
              <p class="text-xs text-slate-500 mt-0.5 font-medium">0 tarefa(s)</p>
           </div>
-          <button type="button"
-            class="text-slate-400 hover:text-red-600 opacity-0 group-hover/col:opacity-100 transition p-1"
-            onclick="deleteColumn({col.id})"
-            title="Excluir coluna">
-            ✕
-          </button>
+          <button type="button" class="text-slate-400 hover:text-red-600 opacity-0 group-hover/col:opacity-100 transition p-1" onclick="deleteColumn({col.id})">✕</button>
         </div>
-
-        <button
-          type="button"
-          class="mt-3 w-full rounded-xl bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 text-sm py-2.5 transition flex items-center justify-center gap-2 shadow-sm"
-          onclick="openCreateTaskModal({col.id})"
-        >
-          <span class="font-bold text-lg leading-none">+</span> Nova tarefa
-        </button>
+        <button type="button" class="mt-3 w-full rounded-xl bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80 text-sm py-2.5 transition flex items-center justify-center gap-2 shadow-sm" onclick="openCreateTaskModal({col.id})"><span class="font-bold text-lg leading-none text-slate-400">+</span> Nova tarefa</button>
       </div>
-
-      <div
-        id="column-{col.id}"
-        class="kanban-column space-y-3 p-3 overflow-y-auto"
-        data-column-id="{col.id}"
-      >
-        <div class="empty-text text-sm text-slate-400 border-2 border-dashed border-slate-200 rounded-xl p-3 text-center">
-          Solte tarefas aqui ✨
-        </div>
+      <div id="column-{col.id}" class="kanban-column space-y-3 p-3 overflow-y-auto" data-column-id="{col.id}">
+        <div class="empty-text text-sm text-slate-400 border-2 border-dashed border-slate-200 rounded-xl p-3 text-center">Solte tarefas aqui ✨</div>
       </div>
     </section>
     """

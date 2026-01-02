@@ -37,7 +37,6 @@ class Task(models.Model):
         MED = 'MED', 'Média'
         HIGH = 'HIGH', 'Alta'
 
-    # NOVAS CORES (Palette Premium)
     class Color(models.TextChoices):
         WHITE = 'WHITE', 'Branco'
         BLUE = 'BLUE', 'Azul'
@@ -47,6 +46,14 @@ class Task(models.Model):
         PINK = 'PINK', 'Rosa'
 
     column = models.ForeignKey(Column, on_delete=models.CASCADE, related_name='tasks')
+
+    # Membros da tarefa (Muitos usuários para muitas tarefas)
+    assignees = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name='tasks',
+        blank=True
+    )
+
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     priority = models.CharField(
@@ -54,7 +61,6 @@ class Task(models.Model):
         choices=Priority.choices,
         default=Priority.MED
     )
-    # Novo campo de cor
     color = models.CharField(
         max_length=10,
         choices=Color.choices,
@@ -70,3 +76,16 @@ class Task(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Comment(models.Model):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='comments')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']  # Ordena do mais antigo para o mais novo (cronológico)
+
+    def __str__(self):
+        return f"Comment by {self.author.username} on {self.task.title}"
