@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ board.name }} • Vellox</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; }
+    </style>
+  </head>
+
+  <body class="min-h-screen bg-gradient-to-b from-slate-50 via-slate-100 to-slate-100">
+    <header class="sticky top-0 z-30 backdrop-blur bg-white/70 border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <a
+            href="{% url 'boards_list' %}"
+            class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition shrink-0"
+          >
+            ← Boards
+          </a>
+
+          <div class="min-w-0">
+            <h1 class="text-lg font-semibold text-slate-900 truncate">
+              {{ board.project.name }} • {{ board.name }}
+            </h1>
+            <p class="text-sm text-slate-500 truncate">
+              Kanban (Django + Tailwind + SortableJS)
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onclick="createColumn()"
+            class="text-sm px-3 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition"
+          >
+            + Nova coluna
+          </button>
+
+          <a
+            href="/admin/"
+            class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition"
+          >
+            Admin
+          </a>
+
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button
+              type="submit"
+              class="text-sm px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition"
+            >
+              Sair
+            </button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 py-6">
+      <div class="flex items-center justify-between gap-4 mb-4">
+        <div class="text-sm text-slate-500">
+          Dica: clique na tarefa para editar • arraste para mover
+        </div>
+
+        <div class="relative w-full max-w-sm">
+          <input
+            id="taskSearch"
+            type="text"
+            placeholder="Buscar tarefas..."
+            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-slate-300"
+            oninput="filterTasks()"
+          />
+        </div>
+      </div>
+
+      <div id="boardColumns" class="flex gap-4 overflow-x-auto pb-6">
+        {% for column in board.columns.all %}
+          <section class="w-80 shrink-0 rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden"
+            data-column-wrapper="{{ column.id }}">
+            <div class="px-4 pt-4 pb-3 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="font-semibold text-slate-900">{{ column.title }}</h2>
+                  <p class="text-xs text-slate-500 mt-1">{{ column.tasks.count }} tarefa(s)</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="mt-3 w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-sm py-2.5 transition"
+                onclick="createTask({{ column.id }})"
+              >
+                + Nova tarefa
+              </button>
+            </div>
+
+            <div
+              id="column-{{ column.id }}"
+              class="kanban-column space-y-3 p-4 min-h-[60px]"
+              data-column-id="{{ column.id }}"
+            >
+              {% for task in column.tasks.all %}
+                <article
+                  data-task-id="{{ task.id }}"
+                  class="task-card group bg-white rounded-xl shadow-sm p-4 border border-slate-200/70 hover:border-slate-300 hover:shadow-md transition cursor-pointer select-none"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <p class="task-title font-semibold text-slate-900 leading-snug">{{ task.title }}</p>
+
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="task-delete text-xs px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                        title="Excluir"
+                      >🗑️</button>
+
+                      {% if task.priority == "HIGH" %}
+                        <span class="priority-badge text-xs px-2 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                          {{ task.get_priority_display }}
+                        </span>
+                      {% elif task.priority == "LOW" %}
+                        <span class="priority-badge text-xs px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          {{ task.get_priority_display }}
+                        </span>
+                      {% else %}
+                        <span class="priority-badge text-xs px-2 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          {{ task.get_priority_display }}
+                        </span>
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <p class="task-desc text-sm text-slate-600 mt-2 {% if not task.description %}hidden{% endif %}">
+                    {{ task.description }}
+                  </p>
+
+                  <p class="task-due text-xs text-slate-500 mt-3 {% if not task.due_date %}hidden{% endif %}">
+                    {% if task.due_date %}Prazo: {{ task.due_date }}{% endif %}
+                  </p>
+                </article>
+              {% empty %}
+                <div class="empty-text text-sm text-slate-500 border border-dashed border-slate-300 rounded-xl p-3 text-center">
+                  Solte tarefas aqui ✨
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+    </main>
+
+    <!-- MODAL -->
+    <div id="taskModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+      <div class="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b flex items-center justify-between bg-gradient-to-b from-slate-50 to-white">
+          <h3 class="text-base font-semibold text-slate-900">Editar tarefa</h3>
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition"
+            onclick="closeModal()"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3">
+          <input type="hidden" id="modalTaskId" value="" />
+
+          <div>
+            <label class="text-sm text-slate-700 font-medium">Título</label>
+            <input
+              id="modalTitle"
+              type="text"
+              class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300"
+              placeholder="Título..."
+            />
+          </div>
+
+          <div>
+            <label class="text-sm text-slate-700 font-medium">Descrição</label>
+            <textarea
+              id="modalDescription"
+              rows="4"
+              class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300"
+              placeholder="Detalhes..."
+            ></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-sm text-slate-700 font-medium">Prioridade</label>
+              <select
+                id="modalPriority"
+                class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300"
+              >
+                <option value="LOW">Baixa</option>
+                <option value="MED">Média</option>
+                <option value="HIGH">Alta</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-sm text-slate-700 font-medium">Prazo</label>
+              <input
+                id="modalDueDate"
+                type="date"
+                class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300"
+              />
+            </div>
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 transition"
+              onclick="closeModal()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition"
+              onclick="saveModal()"
+            >
+              Salvar
+            </button>
+          </div>
+
+          <p id="modalError" class="text-sm text-red-600 hidden"></p>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+    <script>
+      let justDragged = false;
+      function markDragged() {
+        justDragged = true;
+        setTimeout(() => (justDragged = false), 250);
+      }
+
+      function filterTasks() {
+        const q = (document.getElementById("taskSearch").value || "").trim().toLowerCase();
+        document.querySelectorAll(".task-card").forEach((card) => {
+          const title = (card.querySelector(".task-title")?.textContent || "").toLowerCase();
+          const desc  = (card.querySelector(".task-desc")?.textContent || "").toLowerCase();
+          const show = !q || title.includes(q) || desc.includes(q);
+          card.style.display = show ? "" : "none";
+        });
+      }
+
+      function initSortable() {
+        document.querySelectorAll(".kanban-column").forEach((col) => {
+          if (col._velloxSortable) return;
+
+          col._velloxSortable = new Sortable(col, {
+            group: "shared",
+            animation: 160,
+            ghostClass: "opacity-40",
+            onEnd: function (evt) {
+              markDragged();
+
+              const taskId = evt.item.getAttribute("data-task-id");
+              const columnId = evt.to.getAttribute("data-column-id");
+              const newIndex = evt.newIndex;
+
+              const formData = new FormData();
+              formData.append("task_id", taskId);
+              formData.append("column_id", columnId);
+              formData.append("new_position", newIndex);
+              formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+              fetch("{% url 'update_task_position' %}", {
+                method: "POST",
+                body: formData,
+              }).then((res) => {
+                if (!res.ok) alert("Erro ao salvar posição");
+              });
+            },
+          });
+        });
+      }
+
+      function ensureEmptyHint(columnEl) {
+        if (!columnEl) return;
+        const cards = columnEl.querySelectorAll(".task-card");
+        let empty = columnEl.querySelector(".empty-text");
+        if (cards.length === 0) {
+          if (!empty) {
+            columnEl.insertAdjacentHTML(
+              "beforeend",
+              '<div class="empty-text text-sm text-slate-500 border border-dashed border-slate-300 rounded-xl p-3 text-center">Solte tarefas aqui ✨</div>'
+            );
+          }
+        } else {
+          if (empty) empty.remove();
+        }
+      }
+
+      function createTask(columnId) {
+        const raw = prompt("Título da tarefa:");
+        if (raw === null) return;
+
+        const title = raw.trim();
+        if (!title) {
+          alert("Título obrigatório");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("column_id", columnId);
+        formData.append("title", title);
+        formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+        fetch("{% url 'create_task' %}", {
+          method: "POST",
+          body: formData,
+        }).then(async (res) => {
+          if (!res.ok) {
+            const msg = await res.text();
+            alert(msg || "Erro ao criar tarefa");
+            return;
+          }
+
+          const html = await res.text();
+          const col = document.getElementById(`column-${columnId}`);
+          if (!col) return;
+
+          col.insertAdjacentHTML("beforeend", html);
+          ensureEmptyHint(col);
+        });
+      }
+
+      function createColumn() {
+        const raw = prompt("Nome da coluna:");
+        if (raw === null) return;
+
+        const title = raw.trim();
+        if (!title) {
+          alert("Título obrigatório");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("board_id", "{{ board.id }}");
+        formData.append("title", title);
+        formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+        fetch("{% url 'create_column' %}", {
+          method: "POST",
+          body: formData,
+        }).then(async (res) => {
+          if (!res.ok) {
+            const msg = await res.text();
+            alert(msg || "Erro ao criar coluna");
+            return;
+          }
+
+          const html = await res.text();
+          const wrapper = document.getElementById("boardColumns");
+          wrapper.insertAdjacentHTML("beforeend", html);
+
+          initSortable();
+        });
+      }
+
+      // Delete (delegado)
+      document.addEventListener("click", (e) => {
+        const delBtn = e.target.closest(".task-delete");
+        if (!delBtn) return;
+
+        e.stopPropagation();
+
+        const card = delBtn.closest(".task-card");
+        if (!card) return;
+
+        const taskId = card.getAttribute("data-task-id");
+        if (!confirm("Excluir esta tarefa?")) return;
+
+        const formData = new FormData();
+        formData.append("task_id", taskId);
+        formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+        fetch("{% url 'delete_task' %}", {
+          method: "POST",
+          body: formData,
+        }).then(async (res) => {
+          if (!res.ok) {
+            const msg = await res.text();
+            alert(msg || "Erro ao excluir");
+            return;
+          }
+
+          const col = card.closest(".kanban-column");
+          card.remove();
+          ensureEmptyHint(col);
+        });
+      });
+
+      // Modal
+      const modal = document.getElementById("taskModal");
+      const modalTaskId = document.getElementById("modalTaskId");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalDescription = document.getElementById("modalDescription");
+      const modalPriority = document.getElementById("modalPriority");
+      const modalDueDate = document.getElementById("modalDueDate");
+      const modalError = document.getElementById("modalError");
+
+      function showModal() {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+      function hideModal() {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+      function setModalError(msg) {
+        if (!msg) {
+          modalError.classList.add("hidden");
+          modalError.textContent = "";
+          return;
+        }
+        modalError.textContent = msg;
+        modalError.classList.remove("hidden");
+      }
+
+      function setPriorityBadge(el, value) {
+        if (!el) return;
+        el.className = "priority-badge text-xs px-2 py-1 rounded-full border";
+        if (value === "HIGH") {
+          el.className += " bg-rose-50 text-rose-700 border-rose-200";
+          el.textContent = "Alta";
+        } else if (value === "LOW") {
+          el.className += " bg-emerald-50 text-emerald-700 border-emerald-200";
+          el.textContent = "Baixa";
+        } else {
+          el.className += " bg-amber-50 text-amber-700 border-amber-200";
+          el.textContent = "Média";
+        }
+      }
+
+      function openModal(taskId) {
+        setModalError("");
+        modalTaskId.value = taskId;
+        modalTitle.value = "";
+        modalDescription.value = "";
+        modalPriority.value = "MED";
+        modalDueDate.value = "";
+
+        showModal();
+
+        fetch("{% url 'task_detail_json' task_id=0 %}".replace("/0/", `/${taskId}/`))
+          .then((r) => r.json())
+          .then((data) => {
+            modalTitle.value = data.title || "";
+            modalDescription.value = data.description || "";
+            modalPriority.value = data.priority || "MED";
+            modalDueDate.value = data.due_date || "";
+          })
+          .catch(() => setModalError("Erro ao carregar tarefa"));
+      }
+
+      function closeModal() { hideModal(); }
+
+      function saveModal() {
+        const taskId = modalTaskId.value;
+        const title = modalTitle.value.trim();
+        const description = modalDescription.value.trim();
+        const priority = modalPriority.value;
+        const dueDate = modalDueDate.value;
+
+        if (!title) {
+          setModalError("Título obrigatório");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("task_id", taskId);
+        formData.append("title", title);
+        formData.append("description", description);
+        formData.append("priority", priority);
+        formData.append("due_date", dueDate);
+        formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+        fetch("{% url 'update_task_fields' %}", {
+          method: "POST",
+          body: formData,
+        }).then(async (res) => {
+          if (!res.ok) {
+            const msg = await res.text();
+            setModalError(msg || "Erro ao salvar");
+            return;
+          }
+
+          const card = document.querySelector(`.task-card[data-task-id="${taskId}"]`);
+          if (card) {
+            const titleEl = card.querySelector(".task-title");
+            const descEl = card.querySelector(".task-desc");
+            const dueEl = card.querySelector(".task-due");
+            const prioEl = card.querySelector(".priority-badge");
+
+            if (titleEl) titleEl.textContent = title;
+
+            if (descEl) {
+              if (description) {
+                descEl.textContent = description;
+                descEl.classList.remove("hidden");
+              } else {
+                descEl.textContent = "";
+                descEl.classList.add("hidden");
+              }
+            }
+
+            if (dueEl) {
+              if (dueDate) {
+                dueEl.textContent = `Prazo: ${dueDate}`;
+                dueEl.classList.remove("hidden");
+              } else {
+                dueEl.textContent = "";
+                dueEl.classList.add("hidden");
+              }
+            }
+
+            setPriorityBadge(prioEl, priority);
+          }
+
+          closeModal();
+          filterTasks();
+        });
+      }
+
+      // abrir modal ao clicar (mas não se acabou de arrastar)
+      document.addEventListener("click", (e) => {
+        if (e.target.closest(".task-delete")) return;
+        const card = e.target.closest(".task-card");
+        if (!card) return;
+        if (justDragged) return;
+
+        const taskId = card.getAttribute("data-task-id");
+        if (!taskId) return;
+
+        openModal(taskId);
+      });
+
+      // Fecha modal clicando fora
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+      });
+
+      initSortable();
+    </script>
+  </body>
+</html>

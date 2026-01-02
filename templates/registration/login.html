@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Login • Vellox</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+
+  <body class="min-h-screen bg-slate-100 flex items-center justify-center p-6">
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm">
+      <div class="p-6 border-b">
+        <h1 class="text-xl font-semibold text-slate-900">Entrar</h1>
+        <p class="text-sm text-slate-500 mt-1">Faça login para acessar seus boards.</p>
+      </div>
+
+      <form method="post" class="p-6 space-y-4">
+        {% csrf_token %}
+
+        {% if form.errors %}
+          <div class="text-sm rounded-lg border border-red-200 bg-red-50 text-red-700 p-3">
+            Usuário ou senha inválidos.
+          </div>
+        {% endif %}
+
+        <div>
+          <label class="text-sm font-medium text-slate-700">Usuário</label>
+          <input
+            type="text"
+            name="username"
+            autofocus
+            required
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300"
+            placeholder="admin"
+          />
+        </div>
+
+        <div>
+          <label class="text-sm font-medium text-slate-700">Senha</label>
+          <input
+            type="password"
+            name="password"
+            required
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300"
+            placeholder="••••••••"
+          />
+        </div>
+
+        <input type="hidden" name="next" value="{{ next }}" />
+
+        <button
+          type="submit"
+          class="w-full rounded-lg bg-slate-900 text-white py-2.5 hover:bg-slate-800"
+        >
+          Entrar
+        </button>
+
+        <div class="text-xs text-slate-500 text-center">
+          Dica: use o superuser que você criou (ex: <span class="font-medium">admin</span>).
+        </div>
+      </form>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtualenv
+.venv/
+venv/
+
+# Django
+db.sqlite3
+*.log
+media/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Static (se você gerar collectstatic depois)
+staticfiles/
