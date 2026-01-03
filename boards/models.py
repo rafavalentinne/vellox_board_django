@@ -15,6 +15,13 @@ class Board(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='boards')
     name = models.CharField(max_length=100)
 
+    # --- NOVO CAMPO PARA O SISTEMA DE CONVITES ---
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name='joined_boards',
+        blank=True
+    )
+
     def __str__(self):
         return self.name
 
@@ -85,7 +92,20 @@ class Comment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['created_at']  # Ordena do mais antigo para o mais novo (cronológico)
+        ordering = ['created_at']
 
     def __str__(self):
         return f"Comment by {self.author.username} on {self.task.title}"
+
+
+class Message(models.Model):
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name='messages')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']  # Mantém a ordem cronológica
+
+    def __str__(self):
+        return f"Chat: {self.author.username} em {self.board.name}"

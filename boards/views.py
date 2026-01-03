@@ -7,38 +7,46 @@ from django.contrib.auth.decorators import login_required
 from django.urls import reverse
 from django.template.loader import render_to_string
 from django.contrib.auth import get_user_model
-from .models import Board, Task, Column, Project
+from django.db.models import Q
+from .models import Board, Task, Column, Project, Message, Comment
 
 User = get_user_model()
 
 
 @login_required
 def home_redirect(request):
-    first = Board.objects.order_by("id").first()
-    if not first:
-        return redirect("boards_list")
-    return redirect("board_detail", board_id=first.id)
+    # Agora a Home é a Dashboard, então redireciona direto para a lista
+    return redirect("boards_list")
 
 
 @login_required
 def boards_list(request):
-    boards = Board.objects.select_related("project").order_by("-id")
+    # SEGURANÇA: Só mostra boards onde o usuário é membro
+    boards = Board.objects.filter(members=request.user).select_related("project").order_by("-id")
     return render(request, "boards/boards_list.html", {"boards": boards})
 
 
 @login_required
 def board_detail(request, board_id: int):
-    # Carrega o board, tarefas e membros (assignees)
+    # Carrega o board com todas as relações necessárias para performance
     board = get_object_or_404(
-        Board.objects.prefetch_related("columns__tasks__assignees"),
+        Board.objects.prefetch_related("columns__tasks__assignees", "members"),
         id=board_id
     )
-    # Pega TODOS os usuários para exibir na lista de seleção
+
+    # SEGURANÇA: Se o usuário não for membro, manda de volta para a Home
+    if request.user not in board.members.all():
+        return redirect("boards_list")
+
     users = User.objects.all()
+
+    # Carrega mensagens do chat
+    messages = board.messages.select_related('author').all()
 
     return render(request, "boards/board_detail.html", {
         "board": board,
-        "users": users
+        "users": users,
+        "chat_messages": messages
     })
 
 
@@ -54,6 +62,10 @@ def create_board(request):
         project = Project.objects.create(name="Meu Workspace")
 
     board = Board.objects.create(project=project, name=name)
+
+    # IMPORTANTE: Adiciona quem criou como membro automaticamente
+    board.members.add(request.user)
+
     Column.objects.create(board=board, title="A Fazer", position=0)
     Column.objects.create(board=board, title="Em Progresso", position=1)
     Column.objects.create(board=board, title="Concluído", position=2)
@@ -110,7 +122,7 @@ def create_task(request):
     color = (request.POST.get("color") or "WHITE").strip()
     priority = (request.POST.get("priority") or "MED").strip()
     due_date_str = (request.POST.get("due_date") or "").strip()
-    assignee_ids = request.POST.getlist("assignees")  # IDs dos membros
+    assignee_ids = request.POST.getlist("assignees")
 
     if not title: return HttpResponse("Título obrigatório", status=400)
 
@@ -131,11 +143,9 @@ def create_task(request):
         due_date=due_date_val, position=next_pos, priority=priority, color=color
     )
 
-    # Salva membros
     if assignee_ids:
         task.assignees.set(assignee_ids)
 
-    # Cores
     color_classes = {
         "WHITE": "bg-white border-slate-200 border-l-4 border-l-slate-300",
         "BLUE": "bg-blue-50/50 border-blue-100 border-l-4 border-l-blue-400",
@@ -155,6 +165,18 @@ def task_detail_json(request, task_id: int):
     task = get_object_or_404(Task, id=task_id)
     assignees = list(task.assignees.values_list('id', flat=True))
 
+    # Carrega comentários e serializa
+    comments = task.comments.select_related('author').order_by('created_at')
+    comments_data = []
+    for c in comments:
+        comments_data.append({
+            "id": c.id,
+            "author": c.author.username,
+            "initial": c.author.username [:2].upper(),
+            "content": c.content,
+            "created_at": c.created_at.strftime("%d/%m %H:%M")
+        })
+
     return JsonResponse({
         "id": task.id,
         "title": task.title,
@@ -162,7 +184,8 @@ def task_detail_json(request, task_id: int):
         "priority": task.priority,
         "color": task.color,
         "due_date": task.due_date.isoformat() if task.due_date else "",
-        "assignees": assignees  # Lista de IDs selecionados
+        "assignees": assignees,
+        "comments": comments_data
     })
 
 
@@ -196,8 +219,6 @@ def update_task_fields(request):
     task.title = title
     task.description = description
     task.save()
-
-    # Atualiza membros
     task.assignees.set(assignee_ids)
 
     return HttpResponse(status=200)
@@ -261,3 +282,88 @@ def delete_column(request):
     if not column_id: return HttpResponse("Erro", status=400)
     Column.objects.filter(id=column_id).delete()
     return HttpResponse(status=200)
+
+
+# --- API DE CHAT ---
+@login_required
+@require_POST
+def send_message(request):
+    board_id = request.POST.get("board_id")
+    content = (request.POST.get("content") or "").strip()
+
+    if not board_id or not content:
+        return JsonResponse({"error": "Dados inválidos"}, status=400)
+
+    board = get_object_or_404(Board, id=board_id)
+    msg = Message.objects.create(board=board, author=request.user, content=content)
+
+    return JsonResponse({
+        "username": msg.author.username,
+        "content": msg.content,
+        "time": msg.created_at.strftime("%H:%M"),
+        "is_me": True
+    })
+
+
+# --- API DE COMENTÁRIOS ---
+@login_required
+@require_POST
+def add_comment(request):
+    task_id = request.POST.get("task_id")
+    content = (request.POST.get("content") or "").strip()
+
+    if not task_id or not content:
+        return JsonResponse({"error": "Dados inválidos"}, status=400)
+
+    task = get_object_or_404(Task, id=task_id)
+    comment = Comment.objects.create(task=task, author=request.user, content=content)
+
+    return JsonResponse({
+        "id": comment.id,
+        "author": comment.author.username,
+        "initial": comment.author.username [:2].upper(),
+        "content": comment.content,
+        "created_at": comment.created_at.strftime("%d/%m %H:%M")
+    })
+
+
+# --- API DE MEMBROS ---
+@login_required
+@require_POST
+def add_member(request):
+    board_id = request.POST.get("board_id")
+    email_or_username = (request.POST.get("email") or "").strip()
+
+    if not board_id or not email_or_username:
+        return JsonResponse({"error": "Preencha o campo"}, status=400)
+
+    board = get_object_or_404(Board, id=board_id)
+
+    try:
+        user = User.objects.get(Q(username=email_or_username) | Q(email=email_or_username))
+    except User.DoesNotExist:
+        return JsonResponse({"error": "Usuário não encontrado."}, status=404)
+
+    board.members.add(user)
+
+    return JsonResponse({
+        "id": user.id,
+        "username": user.username,
+        "initial": user.username [:2].upper()
+    })
+
+
+@login_required
+@require_POST
+def remove_member(request):
+    board_id = request.POST.get("board_id")
+    user_id = request.POST.get("user_id")
+
+    if not board_id or not user_id:
+        return JsonResponse({"error": "Erro de dados"}, status=400)
+
+    board = get_object_or_404(Board, id=board_id)
+    user_to_remove = get_object_or_404(User, id=user_id)
+    board.members.remove(user_to_remove)
+
+    return JsonResponse({"status": "ok"})
